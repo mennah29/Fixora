@@ -268,6 +268,18 @@ kbd{background:var(--c-surface2);border:1px solid var(--c-border);border-radius:
 .send-btn.loading .spin{display:block;}
 .send-btn.loading .send-icon{display:none;}
 
+/* ──────────────── API key dialog ──────────────── */
+.api-key-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+.api-key-backdrop[hidden]{display:none;}
+.api-key-dialog{width:min(100%,440px);background:var(--c-surface);border:1px solid var(--c-border);border-radius:14px;padding:22px;box-shadow:var(--shadow);}
+.api-key-dialog h2{font-size:1.05rem;margin-bottom:8px;}
+.api-key-dialog p{font-size:.82rem;color:var(--c-muted);line-height:1.5;margin-bottom:16px;}
+.api-key-dialog label{display:block;font-size:.76rem;color:var(--c-muted);margin-bottom:6px;}
+.api-key-dialog input{width:100%;background:var(--c-bg);border:1px solid var(--c-border);border-radius:7px;color:var(--c-text);padding:10px;font:inherit;outline:none;}
+.api-key-dialog input:focus{border-color:var(--c-accent);}
+.api-key-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+.api-key-save{background:var(--c-accent);color:#000;font-weight:700;}
+
 /* ──────────────── Toast ──────────────── */
 #toast{
   position:fixed;bottom:24px;right:24px;
@@ -301,6 +313,7 @@ kbd{background:var(--c-surface2);border:1px solid var(--c-border);border-radius:
     <div class="status-dot" id="statusDot"></div>
     <span id="statusText">Checking…</span>
   </div>
+  <button type="button" class="topbar-btn" onclick="openApiKeyDialog()">API Key</button>
   <a href="/docs" target="_blank" class="topbar-btn">API Docs ↗</a>
 </header>
 
@@ -375,15 +388,52 @@ kbd{background:var(--c-surface2);border:1px solid var(--c-border);border-radius:
   </div>
 </div>
 
+<div id="apiKeyDialog" class="api-key-backdrop" hidden>
+  <form class="api-key-dialog" onsubmit="saveApiKey(event)">
+    <h2>Connect to Fixora API</h2>
+    <p>Enter the API key configured by the server operator. It stays in memory for this tab and is sent only to this Fixora server.</p>
+    <label for="apiKeyInput">API key</label>
+    <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API_KEY"/>
+    <div class="api-key-actions">
+      <button type="button" class="topbar-btn" onclick="clearApiKey()">Clear key</button>
+      <button type="button" class="topbar-btn" onclick="closeApiKeyDialog()">Cancel</button>
+      <button type="submit" class="topbar-btn api-key-save">Save for this tab</button>
+    </div>
+  </form>
+</div>
 <div id="toast"></div>
 
 <script>
 // ── State ──────────────────────────────────────────────
 let history = [];
+// Keep the shared API key in memory only; never persist it in browser storage.
+let apiKey = '';
 let mediaRecorder = null;
 let audioChunks  = [];
 let isRecording  = false;
 const REQUEST_TIMEOUT_MS = 90000;
+
+function openApiKeyDialog(){
+  document.getElementById('apiKeyInput').value = apiKey;
+  document.getElementById('apiKeyDialog').hidden = false;
+  document.getElementById('apiKeyInput').focus();
+}
+function closeApiKeyDialog(){
+  document.getElementById('apiKeyDialog').hidden = true;
+}
+function saveApiKey(event){
+  event.preventDefault();
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  closeApiKeyDialog();
+  toast(apiKey ? 'API key saved for this tab.' : 'No key set; this works only if the server allows unauthenticated requests.');
+}
+function clearApiKey(){
+  apiKey = '';
+  document.getElementById('apiKeyInput').value = '';
+  closeApiKeyDialog();
+  toast('API key cleared from this tab.');
+}
+function apiAuthHeaders(){ return apiKey ? {Authorization:'Bearer ' + apiKey} : {}; }
 
 async function fetchWithTimeout(url, options){
   const controller = new AbortController();
@@ -459,7 +509,7 @@ async function sendQuery(){
   try {
     const res = await fetchWithTimeout('/v1/query', {
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:{'Content-Type':'application/json', ...apiAuthHeaders()},
       body:JSON.stringify({query, device_name, manufacturer_domain:mfg, top_k}),
     });
     const data = await res.json();
@@ -564,7 +614,7 @@ async function sendVoice(){
   const typingEl = appendTyping();
   setLoading(true);
   try {
-    const res = await fetch('/v1/voice', {method:'POST', body:fd});
+    const res = await fetch('/v1/voice', {method:'POST', headers:apiAuthHeaders(), body:fd});
     const data = await res.json();
     typingEl.remove();
     if(!res.ok) throw new Error(data.detail || `Error ${res.status}`);

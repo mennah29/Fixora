@@ -132,7 +132,7 @@ def create_app() -> FastAPI:
 
     @app.websocket("/v1/ws")
     async def websocket_query(websocket: WebSocket) -> None:
-        supplied = websocket.headers.get("authorization", "").removeprefix("Bearer ") or websocket.query_params.get("api_key", "")
+        supplied = websocket.headers.get("authorization", "").removeprefix("Bearer ")
         if settings.api_key and not hmac.compare_digest(supplied, settings.api_key):
             await websocket.close(code=1008)
             return
