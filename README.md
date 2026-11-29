@@ -167,10 +167,15 @@ pip install -r requirements.txt
 ### 4. Configure Environment Variables
 Create a `.env` file in the root directory:
 ```env
+API_KEY=replace-with-a-long-random-secret
 GROQ_API_KEY=gsk_your_groq_api_key_here
 GROQ_MODEL=qwen/qwen3.8-27b
 TAVILY_API_KEY=tvly-your_tavily_key_optional
 ```
+
+Keep `API_KEY` on the server; never put it in frontend source code. In the FastAPI-hosted browser UI, select **API Key** and enter the same value at runtime. The UI keeps it in memory for the current tab and sends it as a Bearer authorization header to protected query and voice endpoints. Leave it blank only when the backend is intentionally running without API-key protection.
+
+The standalone Streamlit workspace asks for a technician name, but that is not user authentication. Keep its model-provider keys in server-side Streamlit secrets or environment variables.
 
 ### 5. Launch the Application
 
